@@ -1,0 +1,14 @@
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv/
+**/.packages/
+**/.uv-cache/
+**/.verify-*/
+**/.verify-*
+**/__pycache__/
+**/.pytest_cache/
+**/node_modules/
+**/dist/
+*.sqlite3
+*.log
