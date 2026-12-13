@@ -317,11 +317,11 @@ export function CompanyDetails() {
           ['Employees', details.employee_range], ['Revenue', details.revenue_range], ['Street address', details.street],
           ['City', details.city], ['Region', details.region], ['Postal code', details.postal_code], ['Country', details.country],
         ]} />
-        {details.linkedin_url ? <a className="button secondary fit" href={details.linkedin_url} target="_blank" rel="noreferrer">LinkedIn company profile</a>
-          : details.linkedin_status === 'unavailable' ? <p>No LinkedIn company page was returned.</p>
+        {details.linkedin_url ? <a className="button secondary fit" href={details.linkedin_url} target="_blank" rel="noreferrer">View LinkedIn page</a>
+          : details.linkedin_status === 'unavailable' ? <p>No LinkedIn page was returned.</p>
             : details.domain && <div className="stack">
               <button className="button secondary fit" disabled={findingLinkedIn} onClick={() => void findLinkedIn()}>
-                {findingLinkedIn ? 'Looking up LinkedIn…' : 'Find LinkedIn company page'}
+                {findingLinkedIn ? 'Looking up LinkedIn…' : 'Find LinkedIn page'}
               </button>
               <small>Requests company data from the provider and may use credits.</small>
               {linkedinError && <Notice tone="error">{linkedinError}</Notice>}

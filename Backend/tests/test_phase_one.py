@@ -13,7 +13,7 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app import auth
 from app.config import Settings
-from app.db import Base, Provider, User
+from app.db import Base, Lookup, Provider, User
 from app.main import create_app
 
 PASSWORD = "workspace-example-123"
@@ -221,22 +221,29 @@ def test_formula_escape_body_limit_and_enrichment_opt_in(workspace):
     assert oversized.status_code == 413
 
 
-@pytest.mark.parametrize("provider_link", [
-    "https://www.linkedin.com/company/fixture-business/",
-    "https://www.linkedin.com/in/individual/",
-    None,
+@pytest.mark.parametrize(("provider_link", "accepted", "legacy_miss"), [
+    ("https://www.linkedin.com/company/fixture-business/", True, False),
+    ("https://www.linkedin.com/school/fixture-university/", True, True),
+    ("https://www.linkedin.com/in/individual/", False, False),
+    ("https://example.test/school/fixture-university/", False, False),
+    (None, False, False),
 ])
-def test_saved_company_linkedin_is_tenant_scoped_and_reuses_result(workspace, provider_link):
+def test_saved_company_linkedin_is_tenant_scoped_and_reuses_result(workspace, provider_link, accepted, legacy_miss):
     client = workspace.client
     create_customer(client)
     lookup_row = lookup(client, "8.8.8.8").json()["items"][0]
     company_url = "/api/companies/" + lookup_row["company_id"]
     endpoint = company_url + "/linkedin"
+    if legacy_miss:
+        with workspace.app.state.sessions.begin() as db:
+            saved = db.get(Lookup, lookup_row["id"])
+            saved.data = {**saved.data, "linkedin_status": "unavailable"}
+        assert "linkedin_status" not in client.get(company_url).json()["company"]["data"]
     workspace.provider_response[None] = (200, {"organizationSocialLinks": {"organizationLinkedinUrl": provider_link}},
                                          {"x-credits-consumed": "10"})
 
     result = client.post(endpoint)
-    expected = provider_link if provider_link and "/company/" in provider_link else None
+    expected = provider_link if accepted else None
     assert result.status_code == 200, result.text
     assert result.json()["linkedin_url"] == expected
     assert client.post(endpoint).json()["linkedin_url"] == expected
@@ -258,11 +265,14 @@ def test_saved_company_linkedin_is_tenant_scoped_and_reuses_result(workspace, pr
     assert len(workspace.requests) == 2
 
 
-def test_automatic_company_enrichment_queries_shared_domain_once_in_batch(workspace):
+@pytest.mark.parametrize("link", [
+    "https://www.linkedin.com/company/fixture-business/",
+    "https://www.linkedin.com/school/fixture-university/",
+])
+def test_automatic_company_enrichment_queries_shared_domain_once_in_batch(workspace, link):
     client = workspace.client
     create_customer(client)
     workspace.app.state.settings.leadboxer_domain_enrichment = True
-    link = "https://www.linkedin.com/company/fixture-business/"
     workspace.provider_response[None] = (200, {"organizationSocialLinks": {"organizationLinkedinUrl": link}}, {})
     response = client.post("/api/lookups/bulk", json={"ip_addresses": ["8.8.8.8", "9.9.9.9"]})
     assert response.status_code == 200, response.text

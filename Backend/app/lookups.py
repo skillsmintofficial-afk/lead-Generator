@@ -19,6 +19,7 @@ from .provider import IdentificationProvider, ProviderResponse, domain_name
 router = APIRouter(prefix="/api")
 MAX_BATCH = 20
 MAX_CSV = 256 * 1024
+LINKEDIN_ORGANIZATION_PAGE_UNAVAILABLE = "organization_page_unavailable"
 MESSAGES = {
     "provider_unavailable": "The lookup service is temporarily unavailable.",
     "rate_limited": "The lookup service rate limit was reached. Try again shortly.",
@@ -65,8 +66,13 @@ def active_provider(request: Request, db: DB) -> tuple[str, IdentificationProvid
 
 
 def row_payload(row: Lookup) -> dict:
+    data = row.data.copy()
+    # Older misses were recorded before school pages were accepted, so let users retry them.
+    status = data.pop("linkedin_status", None)
+    if status == LINKEDIN_ORGANIZATION_PAGE_UNAVAILABLE and not data.get("linkedin_url"):
+        data["linkedin_status"] = "unavailable"
     return {"id": row.id, "ip_address": row.ip_address, "company_id": row.company_id,
-            "created_at": row.created_at, "status": row.status, "error": row.error, "data": row.data}
+            "created_at": row.created_at, "status": row.status, "error": row.error, "data": data}
 
 
 def record_usage(db: DB, user_id: str, provider_id: str, result: ProviderResponse):
@@ -284,7 +290,7 @@ async def fetch_company_linkedin(company_id: str, request: Request,
                     row.data = {**row.data, "linkedin_url": existing}
             db.commit()
             return {"linkedin_url": existing}
-        if rows[0].data.get("linkedin_status") == "unavailable":
+        if rows[0].data.get("linkedin_status") == LINKEDIN_ORGANIZATION_PAGE_UNAVAILABLE:
             return {"linkedin_url": None}
 
         domain = domain_name(rows[0].data.get("domain"))
@@ -313,7 +319,7 @@ async def fetch_company_linkedin(company_id: str, request: Request,
             if link:
                 row.data = {**row.data, "linkedin_url": link}
             elif not row.data.get("linkedin_url"):
-                row.data = {**row.data, "linkedin_status": "unavailable"}
+                row.data = {**row.data, "linkedin_status": LINKEDIN_ORGANIZATION_PAGE_UNAVAILABLE}
         db.commit()
         return {"linkedin_url": link}
 

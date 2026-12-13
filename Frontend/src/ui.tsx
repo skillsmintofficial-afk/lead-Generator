@@ -85,7 +85,7 @@ export function LookupTable({ rows, emptyTitle = 'No results yet', emptyDescript
       return <tr key={row.id}>
         <td><Link className="mono" to={'/workspace/lookups/' + row.id}>{row.ip_address}</Link></td>
         <td>{row.company_id ? <Link to={'/workspace/companies/' + row.company_id}>{data.company || data.domain}</Link> : '—'}</td>
-        <td>{data.linkedin_url ? <a href={data.linkedin_url} target="_blank" rel="noreferrer">Company page</a> : '—'}</td>
+        <td>{data.linkedin_url ? <a href={data.linkedin_url} target="_blank" rel="noreferrer">View page</a> : '—'}</td>
         <td>{data.domain || '—'}</td><td>{data.industry || '—'}</td><td>{place || '—'}</td>
         <td>{data.employee_range || '—'}</td><td>{data.revenue_range || '—'}</td>
         <td><StatusPill status={row.status} /></td><td>{formatDate(row.created_at)}</td>

@@ -55,7 +55,7 @@ def linkedin_url(value: str | None) -> str | None:
     try:
         url = urlsplit(value)
         if (url.scheme == "https" and url.netloc.lower() in {"linkedin.com", "www.linkedin.com"}
-                and re.fullmatch(r"/company/[^/]+(?:/.*)?", url.path)):
+                and re.fullmatch(r"/(?:company|school)/[^/]+(?:/.*)?", url.path)):
             return value
     except ValueError:
         pass
