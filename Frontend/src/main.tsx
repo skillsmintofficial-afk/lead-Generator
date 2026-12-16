@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api, errorText, type User } from './api'
 import { Companies, CompanyDetails, Dashboard, History, LookupDetails, LookupPage } from './lookups'
-import { AuthPage, Landing } from './public'
-import { Admin, Settings } from './settings'
+import { AdminLogin } from './public'
+import { Settings } from './settings'
 import { LoadState, PageHeading, Workspace } from './ui'
 import './styles.css'
 
@@ -35,22 +35,17 @@ function App() {
     if (!location.hash) window.scrollTo({ top: 0 })
   }, [location.pathname, location.hash])
 
-  function clearUser() {
-    setUser(null)
-    navigate('/login', { replace: true })
-  }
-
   async function signOut() {
     await api.post('/auth/logout')
-    clearUser()
+    setUser(null)
+    navigate('/login', { replace: true })
   }
 
   return <>
     <a className="skip-link" href="#content">Skip to content</a>
     <Routes>
-      <Route path="/" element={<Landing user={user} />} />
-      {(['login', 'register', 'forgot-password', 'reset-password'] as const).map(mode =>
-        <Route key={mode} path={'/' + mode} element={<AuthPage key={mode} mode={mode} user={user} setUser={setUser} />} />)}
+      <Route path="/" element={<Navigate to="/workspace" replace />} />
+      <Route path="/login" element={<AdminLogin user={user} setUser={setUser} />} />
       <Route path="/workspace" element={user ? <Workspace user={user} signOut={signOut} />
         : auth.loading || auth.error ? <main className="standalone" id="content"><LoadState loading={auth.loading} error={auth.error} retry={() => setAttempt(value => value + 1)} /></main>
           : <Navigate to="/login" replace />}>
@@ -60,10 +55,10 @@ function App() {
         <Route path="lookups/:id" element={<LookupDetails />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyDetails />} />
-        <Route path="settings" element={user && <Settings user={user} setUser={setUser} clearUser={clearUser} />} />
-        <Route path="admin" element={user?.is_admin ? <Admin /> : <Navigate to="/workspace" replace />} />
+        <Route path="settings" element={user && <Settings user={user} setUser={setUser} />} />
+        <Route path="admin" element={<Navigate to="/workspace" replace />} />
       </Route>
-      <Route path="*" element={<main className="standalone" id="content"><PageHeading title="Page not found" /><Link className="button primary" to="/">Go to homepage</Link></main>} />
+      <Route path="*" element={<main className="standalone" id="content"><PageHeading title="Page not found" /><Link className="button primary" to="/workspace">Go to admin workspace</Link></main>} />
     </Routes>
   </>
 }

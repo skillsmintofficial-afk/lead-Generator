@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Building2, Clock3, FileSearch, LayoutDashboard, Menu, Search, Settings, ShieldCheck, UserRound } from 'lucide-react'
+import { ArrowDownToLine, Building2, Clock3, FileSearch, LayoutDashboard, Menu, Search, Settings, UserRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { formatDate, type Lookup, type User } from './api'
@@ -20,7 +20,7 @@ export function Workspace({ user, signOut }: { user: User; signOut: () => Promis
   const [menu, setMenu] = useState(false)
   const [account, setAccount] = useState(false)
   const [signOutError, setSignOutError] = useState('')
-  const items = user.is_admin ? [...navigation, { path: '/workspace/admin', name: 'Administration', Icon: ShieldCheck }] : navigation
+  const items = navigation
   const title = items.find(item => item.path === pathname)?.name || (pathname.includes('/companies/') ? 'Company details' : 'Lookup details')
   return <div className="workspace">
     <aside className={'sidebar' + (menu ? ' menu-open' : '')}>
@@ -32,7 +32,7 @@ export function Workspace({ user, signOut }: { user: User; signOut: () => Promis
     </aside>
     <div className="workspace-main">
       <header className="topbar">
-        <div className="breadcrumb"><Link to="/workspace">Workspace</Link><span aria-hidden="true">/</span><strong>{title}</strong></div>
+        <div className="breadcrumb"><Link to="/workspace">Admin Workspace</Link><span aria-hidden="true">/</span><strong>{title}</strong></div>
         <div className="account-menu">
           <button className="icon-button account-button" aria-label="Account menu" aria-expanded={account} onClick={() => setAccount(!account)}><UserRound size={19} /></button>
           {account && <div className="account-popover">
@@ -85,7 +85,7 @@ export function LookupTable({ rows, emptyTitle = 'No results yet', emptyDescript
       return <tr key={row.id}>
         <td><Link className="mono" to={'/workspace/lookups/' + row.id}>{row.ip_address}</Link></td>
         <td>{row.company_id ? <Link to={'/workspace/companies/' + row.company_id}>{data.company || data.domain}</Link> : '—'}</td>
-        <td>{data.linkedin_url ? <a href={data.linkedin_url} target="_blank" rel="noreferrer">View page</a> : '—'}</td>
+        <td>{data.linkedin_url ? <span className="mono">{data.linkedin_url}</span> : '—'}</td>
         <td>{data.domain || '—'}</td><td>{data.industry || '—'}</td><td>{place || '—'}</td>
         <td>{data.employee_range || '—'}</td><td>{data.revenue_range || '—'}</td>
         <td><StatusPill status={row.status} /></td><td>{formatDate(row.created_at)}</td>

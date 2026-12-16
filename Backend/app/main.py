@@ -45,7 +45,8 @@ class APIGuard:
 
         if scope["method"] in {"POST", "PUT", "PATCH", "DELETE"}:
             headers = Headers(scope=scope)
-            if headers.get("x-signalwork-client") != "1" or headers.get("origin", self.settings.app_origin) != self.settings.app_origin:
+            origin = headers.get("origin")
+            if headers.get("x-signalwork-client") != "1" or (origin is not None and origin not in self.settings.allowed_origins):
                 await reject(403, "This request must come from the application.")
                 return
             length = headers.get("content-length", "0")

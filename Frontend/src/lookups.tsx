@@ -1,5 +1,5 @@
 import { Building2, Clock3, FileUp, Layers, Plus, Search, ShieldAlert } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, csvCell, downloadCsv, errorText, formatDate, useResource, type Batch, type Lookup, type Page } from './api'
 import { Empty, ExportButton, KeyValue, LoadState, LookupTable, Notice, PageHeading, Pagination, StatusPill } from './ui'
@@ -34,7 +34,7 @@ export function Dashboard() {
 
   const data = resource.data
   return <>
-    <PageHeading title="Overview" subtitle="Review company lookup activity and usage."
+    <PageHeading title="Overview" subtitle="Signalwork admin overview for IP lookups, company matches, and provider usage."
       action={<Link className="button primary" to="/workspace/lookup"><Plus size={18} />New lookup</Link>} />
     {!data ? <LoadState {...resource} retry={resource.reload} /> : <>
       <div className="metric-grid">
@@ -61,10 +61,6 @@ export function Dashboard() {
               {error && <Notice tone="error">{error}</Notice>}
             </form>
           </section>
-          <section className="panel"><header className="panel-heading"><h2>Provider status</h2></header><div className="panel-body">
-            <span className={'status-pill ' + (data.configured ? 'positive' : 'neutral')}>{data.configured ? 'Configured' : 'Not configured'}</span>
-            {data.reported_credits != null && <p className="usage-caption">{data.reported_credits.toLocaleString()} reported credits used</p>}
-          </div></section>
         </div>
       </div>
     </>}
@@ -253,6 +249,7 @@ export function LookupDetails() {
           ['Organization', row.data.company], ['Domain', row.data.domain], ['IP country', row.data.ip_country],
           ['IP region', row.data.ip_region], ['IP city', row.data.ip_city], ['ISP', row.data.isp],
           ['Classification', row.data.classification], ['IP range', row.data.ip_range],
+          ['LinkedIn URL', row.data.linkedin_url],
         ]} />
         {row.company_id && <Link className="button primary fit" to={'/workspace/companies/' + row.company_id}>View company details</Link>}
       </div>
@@ -292,19 +289,18 @@ export function CompanyDetails() {
   const details = result?.company.data
   const [findingLinkedIn, setFindingLinkedIn] = useState(false)
   const [linkedinError, setLinkedinError] = useState('')
+  const [attemptedId, setAttemptedId] = useState<string>()
 
-  async function findLinkedIn() {
+  useEffect(() => {
+    if (!id || !details?.domain || details.linkedin_url || details.linkedin_status === 'unavailable' || attemptedId === id) return
+    setAttemptedId(id)
     setFindingLinkedIn(true)
     setLinkedinError('')
-    try {
-      await api.post('/companies/' + id + '/linkedin')
-      resource.reload()
-    } catch (error) {
-      setLinkedinError(errorText(error))
-    } finally {
-      setFindingLinkedIn(false)
-    }
-  }
+    api.post('/companies/' + id + '/linkedin')
+      .then(() => resource.reload())
+      .catch(error => setLinkedinError(errorText(error)))
+      .finally(() => setFindingLinkedIn(false))
+  }, [id, details?.domain, details?.linkedin_url, details?.linkedin_status, attemptedId])
 
   return <>
     <PageHeading title="Company details" subtitle={details?.company || details?.domain}
@@ -317,13 +313,10 @@ export function CompanyDetails() {
           ['Employees', details.employee_range], ['Revenue', details.revenue_range], ['Street address', details.street],
           ['City', details.city], ['Region', details.region], ['Postal code', details.postal_code], ['Country', details.country],
         ]} />
-        {details.linkedin_url ? <a className="button secondary fit" href={details.linkedin_url} target="_blank" rel="noreferrer">View LinkedIn page</a>
+        {details.linkedin_url ? <div className="linkedin-plain"><strong>LinkedIn URL</strong><span className="mono">{details.linkedin_url}</span></div>
           : details.linkedin_status === 'unavailable' ? <p>No LinkedIn page was returned.</p>
             : details.domain && <div className="stack">
-              <button className="button secondary fit" disabled={findingLinkedIn} onClick={() => void findLinkedIn()}>
-                {findingLinkedIn ? 'Looking up LinkedIn…' : 'Find LinkedIn page'}
-              </button>
-              <small>Requests company data from the provider and may use credits.</small>
+              {findingLinkedIn && <p role="status">Looking up LinkedIn URL…</p>}
               {linkedinError && <Notice tone="error">{linkedinError}</Notice>}
             </div>}
       </div></section>

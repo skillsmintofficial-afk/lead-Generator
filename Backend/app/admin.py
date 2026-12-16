@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DB
 
-from .db import Audit, Lookup, Provider, Session, Usage, User
-from .dependencies import admin_user, db_session, user_payload
+from .db import Audit, Lookup, Provider, Usage, User
+from .dependencies import admin_user, db_session
 from .lookups import Single, canonical_ips, record_usage
 from .provider import PROVIDER_ID
 
@@ -13,34 +13,6 @@ router = APIRouter(prefix="/api/admin", dependencies=[Depends(admin_user)])
 
 class Enabled(BaseModel):
     active: bool
-
-
-@router.get("/users")
-def users(q: str = Query("", max_length=120), page: int = Query(1, ge=1, le=10000),
-          db: DB = Depends(db_session)):
-    query = select(User)
-    if q.strip():
-        query = query.where(User.email.icontains(q.strip(), autoescape=True)
-                            | User.full_name.icontains(q.strip(), autoescape=True))
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
-    records = db.scalars(query.order_by(User.created_at.desc(), User.id).offset((page - 1) * 25).limit(25))
-    return {"items": [{**user_payload(user), "active": user.active} for user in records],
-            "total": total, "page": page, "limit": 25}
-
-
-@router.put("/users/{user_id}")
-def user_status(user_id: str, body: Enabled, admin: User = Depends(admin_user), db: DB = Depends(db_session)):
-    user = db.get(User, user_id)
-    if not user:
-        raise HTTPException(404, "User not found.")
-    if user.is_admin:
-        raise HTTPException(400, "Administrator accounts are managed outside this dashboard.")
-    user.active = body.active
-    if not user.active:
-        db.execute(delete(Session).where(Session.user_id == user.id))
-    db.add(Audit(user_id=admin.id, action="user_access_changed", details={"target": user.id, "active": user.active}))
-    db.commit()
-    return {**user_payload(user), "active": user.active}
 
 
 @router.get("/providers")

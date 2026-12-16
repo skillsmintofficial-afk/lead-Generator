@@ -185,12 +185,16 @@ select { appearance: none; padding-right: 2rem; background-image: url("data:imag
 .site-footer { border-top: 1px solid #ced9ec; background: #f6f9fe; }
 .site-footer > div { padding-block: 1.4rem; display: flex; align-items: center; flex-wrap: wrap; gap: .9rem 1.4rem; }
 .site-footer > div > .brand { margin-right: auto; }
-.auth-page { min-height: 100dvh; background: var(--canvas); padding-bottom: 2rem; }
+.auth-page { min-height: 100dvh; background: radial-gradient(circle at top, #e6efff 0%, var(--canvas) 55%); padding-bottom: 2.5rem; }
 .auth-header { background: white; padding: .95rem clamp(1rem, 4vw, 3rem); border-bottom: 1px solid var(--line); }
-.auth-card { max-width: 29rem; width: calc(100% - 2rem); margin: clamp(1.2rem, 7vw, 5rem) auto 0; padding: clamp(1.2rem, 5vw, 2rem); display: grid; gap: 1.1rem; }
-.auth-card h1 { font-size: clamp(1.75rem, 4vw, 2.3rem); text-align: center; }
-.auth-card > p, .auth-links { text-align: center; }
-.auth-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 1rem; font-size: .91rem; }
+.auth-header-inner { max-width: 72rem; margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.auth-card { max-width: 29rem; width: calc(100% - 2rem); margin: clamp(1.5rem, 8vw, 5.5rem) auto 0; padding: clamp(1.5rem, 5vw, 2.25rem); display: grid; gap: 1.1rem; box-shadow: 0 1rem 2.5rem #101d360d; }
+.auth-badge { width: 2.75rem; height: 2.75rem; margin-inline: auto; border-radius: .7rem; background: var(--soft-blue); color: var(--blue); display: grid; place-items: center; }
+.auth-card h1 { font-size: clamp(1.65rem, 3.6vw, 2.05rem); text-align: center; }
+.auth-card > p { text-align: center; font-size: .95rem; }
+.auth-footnote { font-size: .84rem; color: var(--muted); border-top: 1px solid #e4ecf7; padding-top: .85rem; }
+.linkedin-plain { margin-top: 1rem; padding: .85rem 1rem; border-radius: .55rem; background: #f6f9fe; border: 1px solid #dce5f2; display: grid; gap: .3rem; }
+.linkedin-plain strong { font-size: .86rem; color: var(--muted); font-weight: 640; }
 @media (max-width: 1180px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

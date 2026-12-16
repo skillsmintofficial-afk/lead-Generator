@@ -13,7 +13,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session as DB
 
 from .db import Company, Lookup, Provider, Usage, User, now, uid
-from .dependencies import current_user, db_session
+from .dependencies import admin_user, db_session
 from .provider import IdentificationProvider, ProviderResponse, domain_name
 
 router = APIRouter(prefix="/api")
@@ -138,18 +138,18 @@ async def lookup_ips(values: list[str], request: Request, db: DB, user: User) ->
 
 
 @router.post("/lookups/single")
-async def single(body: Single, request: Request, user: User = Depends(current_user), db: DB = Depends(db_session)):
+async def single(body: Single, request: Request, user: User = Depends(admin_user), db: DB = Depends(db_session)):
     return await lookup_ips([body.ip_address], request, db, user)
 
 
 @router.post("/lookups/bulk")
-async def bulk(body: Bulk, request: Request, user: User = Depends(current_user), db: DB = Depends(db_session)):
+async def bulk(body: Bulk, request: Request, user: User = Depends(admin_user), db: DB = Depends(db_session)):
     return await lookup_ips(body.ip_addresses, request, db, user)
 
 
 @router.post("/lookups/csv")
 async def upload(request: Request, file: UploadFile = File(),
-                 user: User = Depends(current_user), db: DB = Depends(db_session)):
+                 user: User = Depends(admin_user), db: DB = Depends(db_session)):
     content = await file.read(MAX_CSV + 1)
     if len(content) > MAX_CSV:
         raise HTTPException(413, "The CSV file must be 256 KB or smaller.")
@@ -171,8 +171,8 @@ async def upload(request: Request, file: UploadFile = File(),
         raise HTTPException(422, "Upload a valid UTF-8 CSV file.") from None
 
 
-def history_query(user_id: str, q: str, status: Status | None, start: date | None, end: date | None, sort: Sort):
-    query = select(Lookup).where(Lookup.user_id == user_id)
+def history_query(q: str, status: Status | None, start: date | None, end: date | None, sort: Sort):
+    query = select(Lookup)
     if q.strip():
         text = q.strip()
         query = query.where(Lookup.ip_address.icontains(text, autoescape=True)
@@ -195,8 +195,8 @@ def history_query(user_id: str, q: str, status: Status | None, start: date | Non
 @router.get("/lookups/history")
 def history(q: str = Query("", max_length=120), status: Status | None = None, start: date | None = None,
             end: date | None = None, sort: Sort = "newest", page: int = Query(1, ge=1, le=10000),
-            limit: int = Query(20, ge=1, le=100), user: User = Depends(current_user), db: DB = Depends(db_session)):
-    query = history_query(user.id, q, status, start, end, sort)
+            limit: int = Query(20, ge=1, le=100), _user: User = Depends(admin_user), db: DB = Depends(db_session)):
+    query = history_query(q, status, start, end, sort)
     count = db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
     items = db.scalars(query.offset((page - 1) * limit).limit(limit))
     return {"items": [row_payload(item) for item in items], "total": count, "page": page, "limit": limit}
@@ -212,8 +212,8 @@ def csv_cell(value: object) -> str:
 @router.get("/lookups/export")
 def export(request: Request, q: str = Query("", max_length=120), status: Status | None = None,
            start: date | None = None, end: date | None = None, sort: Sort = "newest",
-           user: User = Depends(current_user)):
-    query = history_query(user.id, q, status, start, end, sort)
+           _user: User = Depends(admin_user)):
+    query = history_query(q, status, start, end, sort)
     fields = ("company", "domain", "industry", "ip_city", "ip_region", "ip_country", "employee_range", "revenue_range", "linkedin_url")
     def stream():
         output = io.StringIO(newline="")
@@ -237,8 +237,8 @@ def export(request: Request, q: str = Query("", max_length=120), status: Status 
 
 
 @router.get("/lookups/{lookup_id}")
-def lookup_detail(lookup_id: str, user: User = Depends(current_user), db: DB = Depends(db_session)):
-    row = db.scalar(select(Lookup).where(Lookup.id == lookup_id, Lookup.user_id == user.id))
+def lookup_detail(lookup_id: str, _user: User = Depends(admin_user), db: DB = Depends(db_session)):
+    row = db.scalar(select(Lookup).where(Lookup.id == lookup_id))
     if row is None:
         raise HTTPException(404, "Lookup not found.")
     return row_payload(row)
@@ -246,8 +246,8 @@ def lookup_detail(lookup_id: str, user: User = Depends(current_user), db: DB = D
 
 @router.get("/companies")
 def companies(q: str = Query("", max_length=120), page: int = Query(1, ge=1, le=10000),
-              user: User = Depends(current_user), db: DB = Depends(db_session)):
-    query = history_query(user.id, q, "matched", None, None, "newest").order_by(None)
+              _user: User = Depends(admin_user), db: DB = Depends(db_session)):
+    query = history_query(q, "matched", None, None, "newest").order_by(None)
     ranked = query.with_only_columns(
         Lookup.id, func.row_number().over(partition_by=Lookup.company_id, order_by=(Lookup.created_at.desc(), Lookup.id)).label("position")
     ).subquery()
@@ -259,8 +259,8 @@ def companies(q: str = Query("", max_length=120), page: int = Query(1, ge=1, le=
 
 @router.get("/companies/{company_id}")
 def company_detail(company_id: str, page: int = Query(1, ge=1, le=10000),
-                   user: User = Depends(current_user), db: DB = Depends(db_session)):
-    filters = (Lookup.user_id == user.id, Lookup.company_id == company_id)
+                   _user: User = Depends(admin_user), db: DB = Depends(db_session)):
+    filters = (Lookup.company_id == company_id,)
     query = select(Lookup).where(*filters).order_by(Lookup.created_at.desc(), Lookup.id)
     last = db.scalar(query.limit(1))
     if last is None:
@@ -273,9 +273,9 @@ def company_detail(company_id: str, page: int = Query(1, ge=1, le=10000),
 
 @router.post("/companies/{company_id}/linkedin")
 async def fetch_company_linkedin(company_id: str, request: Request,
-                                 user: User = Depends(current_user), db: DB = Depends(db_session)):
+                                 user: User = Depends(admin_user), db: DB = Depends(db_session)):
     user_id = user.id
-    filters = (Lookup.user_id == user_id, Lookup.company_id == company_id, Lookup.status == "matched")
+    filters = (Lookup.company_id == company_id, Lookup.status == "matched")
     query = select(Lookup).where(*filters).order_by(Lookup.created_at.desc(), Lookup.id)
     db.commit()
 
@@ -325,25 +325,22 @@ async def fetch_company_linkedin(company_id: str, request: Request,
 
 
 @router.get("/dashboard")
-def dashboard(request: Request, user: User = Depends(current_user), db: DB = Depends(db_session)):
-    counts = dict(db.execute(select(Lookup.status, func.count()).where(Lookup.user_id == user.id)
-                             .group_by(Lookup.status)).all())
-    distinct = db.scalar(select(func.count(func.distinct(Lookup.company_id))).where(Lookup.user_id == user.id))
-    recent = db.scalars(select(Lookup).where(Lookup.user_id == user.id)
-                        .order_by(Lookup.created_at.desc(), Lookup.id).limit(5))
-    credits = db.scalar(select(func.sum(Usage.credits_used)).where(Usage.user_id == user.id))
+def dashboard(request: Request, _user: User = Depends(admin_user), db: DB = Depends(db_session)):
+    counts = dict(db.execute(select(Lookup.status, func.count()).group_by(Lookup.status)).all())
+    distinct = db.scalar(select(func.count(func.distinct(Lookup.company_id))))
+    recent = db.scalars(select(Lookup).order_by(Lookup.created_at.desc(), Lookup.id).limit(5))
+    credits = db.scalar(select(func.sum(Usage.credits_used)))
     return {"total": sum(counts.values()), "matched": counts.get("matched", 0),
             "unmatched": counts.get("unmatched", 0), "companies": distinct,
             "configured": active_provider(request, db) is not None, "reported_credits": credits, "recent": [row_payload(row) for row in recent]}
 
 
 @router.get("/providers/status")
-def provider_status(request: Request, _user: User = Depends(current_user), db: DB = Depends(db_session)):
+def provider_status(request: Request, _user: User = Depends(admin_user), db: DB = Depends(db_session)):
     return {"configured": active_provider(request, db) is not None}
 
 
 @router.get("/providers/usage")
-def usage(user: User = Depends(current_user), db: DB = Depends(db_session)):
-    count, credits, reported = db.execute(select(func.count(), func.sum(Usage.credits_used), func.count(Usage.credits_used))
-                                          .where(Usage.user_id == user.id)).one()
+def usage(_user: User = Depends(admin_user), db: DB = Depends(db_session)):
+    count, credits, reported = db.execute(select(func.count(), func.sum(Usage.credits_used), func.count(Usage.credits_used))).one()
     return {"requests": count, "reported_credits": credits, "requests_with_reported_credits": reported}

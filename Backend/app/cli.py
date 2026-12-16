@@ -13,12 +13,19 @@ from .db import Audit, Company, Lookup, PasswordReset, Session, Usage, User, dat
 def main():
     parser = argparse.ArgumentParser(description="Manage the Signalwork workspace database.")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("hash-password", help="Generate an Argon2 password hash for ADMIN_PASSWORD_HASH.")
     admin = commands.add_parser("create-admin")
     admin.add_argument("email")
     admin.add_argument("--name", default="Administrator")
     purge = commands.add_parser("purge-history")
     purge.add_argument("--days", required=True, type=int)
     args = parser.parse_args()
+    if args.command == "hash-password":
+        password = getpass("Administrator password: ")
+        if not 12 <= len(password) <= 128 or password != getpass("Confirm password: "):
+            parser.error("Use matching passwords with 12 to 128 characters.")
+        print(passwords.hash(password))
+        return
     engine, sessions = database(get_settings().database_url)
     try:
         with sessions.begin() as db:

@@ -24,12 +24,16 @@ def optional_identity(request: Request, db: DB):
                             audience=AUDIENCE, options={"require": ["sub", "sid", "exp"]})
     except jwt.InvalidTokenError:
         return None
-    query = (
-        select(User, Session)
-        .join(Session, Session.user_id == User.id)
-        .where(User.id == claims["sub"], User.active.is_(True),
-               Session.id == claims["sid"], Session.expires_at > now())
-    )
+    conditions = [
+        User.id == claims["sub"],
+        User.active.is_(True),
+        User.is_admin.is_(True),
+        Session.id == claims["sid"],
+        Session.expires_at > now(),
+    ]
+    if settings.admin_email:
+        conditions.append(User.email == settings.admin_email)
+    query = select(User, Session).join(Session, Session.user_id == User.id).where(*conditions)
     return db.execute(query).first()
 
 

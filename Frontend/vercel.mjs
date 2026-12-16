@@ -11,7 +11,7 @@ if (backend) {
   rewrites.push({ source: '/api/:path*', destination: url.origin + '/api/:path*' })
 }
 
-for (const source of ['/login', '/register', '/forgot-password', '/reset-password', '/workspace/:path*']) {
+for (const source of ['/login', '/workspace/:path*']) {
   rewrites.push({ source, destination: '/index.html' })
 }
 
